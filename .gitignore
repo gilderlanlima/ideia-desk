@@ -28,3 +28,10 @@ Thumbs.db
 
 # Instalador gerado do app
 *.apk
+
+# Documentos internos (ficam so neste computador)
+/docs/
+/AGENTS.md
+/CLAUDE.md
+/mobile/AGENTS.md
+/mobile/LICENSE

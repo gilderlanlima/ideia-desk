@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "gilderlanlima/ideia-desk",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Help desk, chamados, equipamentos e atividades para prestadores de suporte.",
+    "keywords": ["helpdesk", "chamados", "suporte", "laravel"],
     "license": "MIT",
     "require": {
         "php": "^8.3",

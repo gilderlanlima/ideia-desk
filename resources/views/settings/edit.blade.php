@@ -43,7 +43,7 @@
                     <div class="col-md-4"><label class="form-label">Porta</label><input class="form-control" type="number" name="smtp_port" value="{{ $s::get('smtp_port', '587') }}"></div>
                     <div class="col-md-6"><label class="form-label">Usuário</label><input class="form-control" name="smtp_user" value="{{ $s::get('smtp_user') }}" autocomplete="off"></div>
                     <div class="col-md-6"><label class="form-label">Senha</label><input class="form-control" type="password" name="smtp_password" autocomplete="new-password" placeholder="{{ $s::get('smtp_password') ? 'salva (deixe em branco para manter)' : '' }}"></div>
-                    <div class="col-12"><label class="form-label">Remetente</label><input class="form-control" type="email" name="mail_from" value="{{ $s::get('mail_from') }}" placeholder="suporte@ideianobolso.com"></div>
+                    <div class="col-12"><label class="form-label">Remetente</label><input class="form-control" type="email" name="mail_from" value="{{ $s::get('mail_from') }}" placeholder="suporte@suaempresa.com.br"></div>
                     <div class="col-md-8"><label class="form-label">Servidor de recebimento (IMAP)</label><input class="form-control" name="imap_host" value="{{ $s::get('imap_host') }}" placeholder="imap.seuprovedor.com"></div>
                     <div class="col-md-4"><label class="form-label">Porta (SSL)</label><input class="form-control" type="number" name="imap_port" value="{{ $s::get('imap_port', '993') }}"></div>
                     <div class="col-md-6"><label class="form-label">Usuário</label><input class="form-control" name="imap_user" value="{{ $s::get('imap_user') }}" autocomplete="off"></div>

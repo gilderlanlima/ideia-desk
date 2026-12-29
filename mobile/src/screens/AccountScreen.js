@@ -42,7 +42,7 @@ export default function AccountScreen() {
       {message && <HelperText type={message.type}>{message.text}</HelperText>}
       <Button mode="contained-tonal" onPress={change} loading={busy} disabled={busy || !form.current_password || !form.password}>Alterar senha</Button>
       <Button mode="outlined" icon="logout" onPress={logout}>Sair</Button>
-      <Text variant="bodySmall" style={{ textAlign: 'center' }}>Ideia Desk {me.version} · Ideia no Bolso LTDA.</Text>
+      <Text variant="bodySmall" style={{ textAlign: 'center' }}>Ideia Desk {me.version}</Text>
     </Screen>
   );
 }

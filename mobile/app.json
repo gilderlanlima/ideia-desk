@@ -36,7 +36,7 @@
       "expo-font"
     ],
     "extra": {
-      "apiUrl": "https://desk.ideianobolso.com"
+      "apiUrl": "https://seu-dominio.com.br"
     }
   }
 }

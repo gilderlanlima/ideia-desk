@@ -8,7 +8,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <a class="brand" href="{{ route('dashboard') }}">
                     <span class="brand-mark"><i class="bi bi-check2-square"></i></span>
-                    <span><strong>Ideia Desk</strong><small>Uma solução Ideia no Bolso</small></span>
+                    <span><strong>Ideia Desk</strong><small>Uma solução {{ config('ideiadesk.owner') }}</small></span>
                 </a>
                 <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#menu" aria-label="Fechar menu"></button>
             </div>
@@ -92,7 +92,7 @@
             @yield('content')
         </main>
 
-        <footer class="footer"><strong>Ideia Desk</strong> · Uma solução Ideia no Bolso LTDA. · v{{ config('ideiadesk.version') }}</footer>
+        <footer class="footer"><strong>Ideia Desk</strong> · Uma solução {{ config('ideiadesk.owner') }} · v{{ config('ideiadesk.version') }}</footer>
     </div>
 </div>
 @endsection

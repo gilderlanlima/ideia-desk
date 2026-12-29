@@ -5,13 +5,13 @@
     <aside class="auth-side">
         <div class="brand">
             <span class="brand-mark"><i class="bi bi-check2-square"></i></span>
-            <span><strong>Ideia Desk</strong><small>Uma solução Ideia no Bolso</small></span>
+            <span><strong>Ideia Desk</strong><small>Uma solução {{ config('ideiadesk.owner') }}</small></span>
         </div>
         <div>
             <h1>Cada chamado, do pedido à solução.</h1>
             <p>Suporte técnico e atividades em um só lugar, com cada empresa vendo apenas o que é dela.</p>
         </div>
-        <small class="opacity-50">Ideia Desk · Uma solução Ideia no Bolso LTDA.</small>
+        <small class="opacity-50">Ideia Desk · Uma solução {{ config('ideiadesk.owner') }}</small>
     </aside>
     <main class="auth-form">
         @include('partials.theme-toggle', ['class' => 'auth-toggle'])

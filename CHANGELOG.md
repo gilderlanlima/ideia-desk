@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.4.0 (29/12/2026)
+
+### Novidades
+- Código aberto, com licença MIT.
+- Instalador com Docker para Windows e Linux, com HTTPS automático opcional e passo a passo no README.
+- O nome da empresa nas telas é configurável.
+
 ## 0.3.0 (29/12/2026)
 
 ### Novidades

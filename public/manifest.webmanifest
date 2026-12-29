@@ -1,7 +1,7 @@
 {
     "name": "Ideia Desk",
     "short_name": "Ideia Desk",
-    "description": "Chamados e suporte · Ideia no Bolso",
+    "description": "Chamados, suporte e atividades",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",

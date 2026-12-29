@@ -1,0 +1,15 @@
+# HTTPS automatico (Let's Encrypt) com Caddy. Precisa de APP_DOMAIN apontando para o servidor
+# e das portas 80 e 443 livres.
+services:
+  caddy:
+    image: caddy:2
+    container_name: ideiadesk-https
+    command: ["caddy", "reverse-proxy", "--from", "${APP_DOMAIN}", "--to", "app:80"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificados:/data
+    restart: unless-stopped
+volumes:
+  certificados:

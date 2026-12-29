@@ -32,7 +32,7 @@ export default function LoginScreen({ onLogin }) {
           <MaterialCommunityIcons name="check-bold" size={34} color="#fff" />
         </View>
         <Text variant="headlineMedium" style={styles.title}>Ideia Desk</Text>
-        <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>Uma solução Ideia no Bolso</Text>
+        <Text style={{ textAlign: 'center', color: theme.colors.onSurfaceVariant }}>Chamados e suporte</Text>
         <TextInput mode="outlined" label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
           keyboardType="email-address" textContentType="username" autoComplete="email" />
         <TextInput mode="outlined" label="Senha" value={password} onChangeText={setPassword} secureTextEntry={!show}

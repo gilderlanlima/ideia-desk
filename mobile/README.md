@@ -11,11 +11,15 @@ Aplicativo nativo para iPhone e Android (Expo, React Native e React Native Paper
 O endereço da API está em `app.json` (`expo.extra.apiUrl`). Para apontar para outro servidor sem editar:
 `EXPO_PUBLIC_API_URL=https://seu-endereco npx expo start`.
 
+## Endereço do seu servidor
+
+Antes de gerar o app, troque `expo.extra.apiUrl` em `app.json` pelo endereço do seu Ideia Desk, com `https://`.
+
 ## Gerar o instalável
 
 Feito na nuvem pelo EAS, sem precisar de Mac: `npx eas-cli build --platform android` ou `--platform ios`.
 
-Para publicar nas lojas são necessárias uma conta Apple Developer (anuidade) e uma conta Google Play Console (taxa única), no nome da Ideia no Bolso.
+Para publicar nas lojas são necessárias uma conta Apple Developer (anuidade) e uma conta Google Play Console (taxa única).
 
 ## O que tem
 

@@ -1,4 +1,4 @@
-# Producao. Rodar na raiz do projeto:
+# Instalacao. Use o instalar.sh (ou instalar.ps1); para subir de novo, na raiz do projeto:
 #   docker compose -f docker/production/docker-compose.yml --env-file .env up -d --build
 name: ideiadesk
 services:
@@ -9,9 +9,9 @@ services:
     image: ideiadesk-app
     container_name: ideiadesk-app
     env_file: ../../.env
-    # So a rede interna do Docker (o proxy) alcanca; nao fica aberto na internet
+    # APP_BIND no .env: "8080" abre para a rede; "127.0.0.1:8080" so para o proxy local
     ports:
-      - "172.16.0.1:8096:80"
+      - "${APP_BIND:-8080}:80"
     volumes:
       - arquivos:/var/www/html/storage/app
     depends_on:

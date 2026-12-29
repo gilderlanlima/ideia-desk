@@ -43,6 +43,6 @@ class TicketNotification extends Notification implements ShouldQueue
             ->line($this->message)
             ->action('Abrir o chamado', route('tickets.show', $this->ticket))
             ->line('Você também pode responder este e-mail para escrever no chamado.')
-            ->salutation('Ideia Desk · Ideia no Bolso');
+            ->salutation('Ideia Desk · '.config('ideiadesk.owner'));
     }
 }
