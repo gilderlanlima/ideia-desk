@@ -1,0 +1,22 @@
+# Somente desenvolvimento local. A porta so atende este computador.
+name: verdedesk
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: verdedesk_mysql
+    environment:
+      MYSQL_DATABASE: verdedesk
+      MYSQL_USER: verdedesk
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - dados:/var/lib/mysql
+      - ./docker/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      retries: 30
+volumes:
+  dados:
