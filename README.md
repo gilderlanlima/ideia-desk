@@ -157,4 +157,37 @@ php artisan test
 
 (Os nomes internos `verdedesk` do ambiente de desenvolvimento são o nome antigo do projeto.)
 
-Contribuições são bem-vindas por *pull request*. Encontrou uma falha de segurança? Não abra uma issue pública: escreva para contato@ideianobolso.com.
+---
+
+# Como contribuir
+
+O Ideia Desk é aberto e toda ajuda é bem-vinda, mesmo de quem não programa.
+
+**Sem programar**
+- Instale, use no dia a dia e conte o que funcionou e o que atrapalhou.
+- [Relate um erro](https://github.com/gilderlanlima/ideia-desk/issues/new): diga o que você fez, o que esperava e o que aconteceu. Uma captura de tela ajuda muito.
+- [Sugira uma melhoria](https://github.com/gilderlanlima/ideia-desk/issues/new), explicando qual problema ela resolve.
+- Melhore os textos das telas e este passo a passo.
+
+**Programando**
+
+1. Faça um *fork* do repositório e crie um ramo para a sua mudança: `git checkout -b minha-melhoria`.
+2. Prepare o ambiente como em [Para desenvolvedores](#para-desenvolvedores).
+3. Escreva o código no mesmo estilo do que já existe, com textos em português.
+4. Acrescente um teste para o que mudou e rode `php artisan test`.
+5. Abra um *pull request* contando o que mudou e por quê.
+
+Para mudanças grandes, abra uma *issue* antes, para combinarmos o caminho.
+
+**Ideias para começar**
+- Notificações no celular com o aplicativo fechado.
+- Anexos que não sejam fotos (PDF, por exemplo).
+- Tela de atividades no aplicativo.
+- Cadastro de categorias com subcategorias.
+- Tradução para outros idiomas.
+
+**Cuidados**
+- Nunca coloque dados reais de clientes, senhas ou o arquivo `.env` em *issues* ou *pull requests*. Borre nomes nas capturas de tela.
+- Encontrou uma falha de segurança? Não abra uma *issue* pública: escreva para contato@ideianobolso.com.
+
+Ao contribuir, você concorda que a sua contribuição seja distribuída sob a [licença MIT](LICENSE).
