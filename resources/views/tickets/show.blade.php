@@ -12,6 +12,7 @@
     <span class="text-secondary fw-semibold">{{ $ticket->number }}</span>
     <span class="badge text-bg-{{ $ticket->status->color() }}">{{ $ticket->status->label() }}</span>
     <span class="badge text-bg-{{ $ticket->priority->color() }}">{{ $ticket->priority->label() }}</span>
+    @include('tickets.sla-badge')
 </div>
 <h1 class="page-title my-2">{{ $ticket->title }}</h1>
 
@@ -32,6 +33,10 @@
             <dl class="ticket-facts">
                 <dt>Responsável</dt><dd>{{ $ticket->assignee?->name ?? 'Nenhum responsável' }}</dd>
                 <dt>Previsão</dt><dd>{{ $ticket->due_date?->format('d/m/Y') ?? 'Sem data de conclusão' }}</dd>
+                <dt>Categoria</dt><dd>{{ $ticket->category?->name ?? 'Sem categoria' }}</dd>
+                @can('attend', $ticket)
+                    @if ($ticket->resolve_due_at)<dt>Prazo para resolver</dt><dd>{{ $when($ticket->resolve_due_at) }}</dd>@endif
+                @endcan
                 <dt>Loja</dt><dd>{{ $ticket->company->trade_name }}</dd>
                 @if ($ticket->equipment)<dt>Equipamento</dt><dd>{{ $ticket->equipment->name }}</dd>@endif
                 <dt>Aberto por</dt><dd>{{ $ticket->requester->name }} em {{ $when($ticket->created_at) }}</dd>
@@ -48,7 +53,7 @@
         <ol class="chat" aria-label="Conversa do chamado">
             @foreach ($timeline as $item)
                 @if ($item instanceof \App\Models\TicketComment)
-                    @php $sent = $item->user_id === $me || ($me !== $ticket->requester_id && $item->user_id !== $ticket->requester_id); @endphp
+                    @php $sent = $ticket->isSentSide($item, auth()->user()); @endphp
                     <li class="bubble {{ $sent ? 'sent' : 'received' }} {{ $item->is_internal ? 'internal' : '' }}">
                         @if ($item->user_id !== $me)<div class="who">{{ $item->user->name }}</div>@endif
                         @if ($item->is_internal)<div class="note"><i class="bi bi-lock"></i> Nota interna</div>@endif
@@ -109,6 +114,11 @@
                 @csrf @method('put')
                 <div class="card-body d-flex flex-column gap-3">
                     <h2 class="h6 fw-bold mb-0">Atendimento</h2>
+                    <div><label class="form-label" for="category_id">Categoria</label>
+                        <select class="form-select" id="category_id" name="category_id">
+                            <option value="">Sem categoria</option>
+                            @foreach ($categories as $category)<option value="{{ $category->id }}" @selected($ticket->category_id === $category->id)>{{ $category->name }}</option>@endforeach
+                        </select></div>
                     <div><label class="form-label" for="status">Status</label>
                         <select class="form-select" id="status" name="status">
                             @foreach (\App\Enums\TicketStatus::cases() as $status)<option value="{{ $status->value }}" @selected($ticket->status === $status)>{{ $status->label() }}</option>@endforeach
@@ -125,6 +135,22 @@
                     <div><label class="form-label" for="due_date">Previsão de conclusão</label>
                         <input class="form-control" type="date" id="due_date" name="due_date" value="{{ $ticket->due_date?->format('Y-m-d') }}"></div>
                     <button class="btn btn-outline-primary" type="submit">Salvar alterações</button>
+                </div>
+            </form>
+
+            <form method="post" action="{{ route('tickets.time', $ticket) }}" class="card">
+                @csrf
+                <div class="card-body d-flex flex-column gap-2">
+                    <h2 class="h6 fw-bold mb-0">Tempo gasto @if ($entries->sum('minutes'))<span class="badge badge-soft">{{ intdiv($entries->sum('minutes'), 60) }}h{{ str_pad($entries->sum('minutes') % 60, 2, '0', STR_PAD_LEFT) }}</span>@endif</h2>
+                    <div class="row g-2">
+                        <div class="col-5"><input class="form-control" type="number" name="minutes" min="1" max="1440" placeholder="Minutos" aria-label="Minutos" required></div>
+                        <div class="col-7"><input class="form-control" type="date" name="worked_on" value="{{ now(config('ideiadesk.timezone'))->toDateString() }}" aria-label="Data" required></div>
+                    </div>
+                    <input class="form-control" name="note" maxlength="200" placeholder="O que foi feito (opcional)" aria-label="O que foi feito">
+                    <button class="btn btn-outline-primary" type="submit">Registrar tempo</button>
+                    @foreach ($entries->take(8) as $entry)
+                        <div class="small border-top pt-1">{{ $entry->worked_on->format('d/m') }} · {{ $entry->minutes }} min · {{ $entry->user->name }}@if ($entry->note)<div class="text-secondary">{{ $entry->note }}</div>@endif</div>
+                    @endforeach
                 </div>
             </form>
         </aside>

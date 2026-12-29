@@ -35,6 +35,13 @@
             </div>
         @endif
         <div>
+            <label class="form-label" for="category_id">Categoria</label>
+            <select class="form-select" id="category_id" name="category_id">
+                <option value="">Escolha (opcional)</option>
+                @foreach ($categories as $category)<option value="{{ $category->id }}" @selected((int) old('category_id') === $category->id)>{{ $category->name }}</option>@endforeach
+            </select>
+        </div>
+        <div>
             <label class="form-label" for="title">Título</label>
             <input class="form-control form-control-lg @error('title') is-invalid @enderror" id="title" name="title" value="{{ old('title') }}" maxlength="180" placeholder="Ex.: Impressora do caixa não imprime" required autofocus>
         </div>

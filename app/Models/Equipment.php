@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\Rule;
 
 class Equipment extends Model
 {
@@ -35,6 +36,25 @@ class Equipment extends Model
     protected function casts(): array
     {
         return ['purchased_at' => 'date', 'warranty_until' => 'date'];
+    }
+
+    public static function rules(): array
+    {
+        $text = fn (int $max) => ['nullable', 'string', "max:{$max}"];
+
+        return [
+            'company_id' => ['required', 'integer'],
+            'type' => ['required', Rule::in(array_keys(self::TYPES))],
+            'name' => ['required', 'string', 'max:120'],
+            'status' => ['required', Rule::in(array_keys(self::STATUSES))],
+            'sector' => $text(80), 'user_name' => $text(120), 'brand' => $text(80), 'model' => $text(120),
+            'serial' => $text(80), 'asset_tag' => $text(40), 'os' => $text(80), 'notes' => $text(5000),
+            'anydesk' => ['nullable', 'string', 'max:60', 'regex:/^[\w @.\-]+$/'],
+            'teamviewer' => ['nullable', 'string', 'max:60', 'regex:/^[\d ]+$/'],
+            'ip' => ['nullable', 'ip'],
+            'purchased_at' => ['nullable', 'date_format:Y-m-d'],
+            'warranty_until' => ['nullable', 'date_format:Y-m-d'],
+        ];
     }
 
     public function scopeVisibleTo(Builder $query, User $user): Builder

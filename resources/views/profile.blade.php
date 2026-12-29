@@ -30,6 +30,7 @@
                 <button class="btn btn-primary" type="submit">Alterar senha</button>
             </form>
         </div></div>
+        @include('partials.two-factor')
     </div>
 </div>
 @endsection

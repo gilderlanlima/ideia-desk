@@ -20,6 +20,7 @@
         </div>
         <a href="{{ route('password.request') }}">Esqueci a senha</a>
     </div>
+    @include('partials.turnstile')
     <button class="btn btn-primary w-100" type="submit">Entrar</button>
 </form>
 @endsection

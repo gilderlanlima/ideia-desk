@@ -1,0 +1,50 @@
+# Producao. Rodar na raiz do projeto:
+#   docker compose -f docker/production/docker-compose.yml --env-file .env up -d --build
+name: ideiadesk
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: docker/production/Dockerfile
+    image: ideiadesk-app
+    container_name: ideiadesk-app
+    env_file: ../../.env
+    # So a rede interna do Docker (o proxy) alcanca; nao fica aberto na internet
+    ports:
+      - "172.16.0.1:8096:80"
+    volumes:
+      - arquivos:/var/www/html/storage/app
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  # Envia a fila de e-mails e le a caixa de entrada
+  agenda:
+    image: ideiadesk-app
+    container_name: ideiadesk-agenda
+    env_file: ../../.env
+    command: ["php", "artisan", "schedule:work"]
+    user: www-data
+    volumes:
+      - arquivos:/var/www/html/storage/app
+    depends_on:
+      - app
+    restart: unless-stopped
+  db:
+    image: mysql:8.4
+    container_name: ideiadesk-db
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - banco:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      retries: 40
+    restart: unless-stopped
+volumes:
+  arquivos:
+  banco:

@@ -92,3 +92,63 @@ document.querySelectorAll('[data-copy]').forEach((button) => {
         setTimeout(() => { icon.className = 'bi bi-clipboard'; }, 1500);
     });
 });
+
+// Sino: confere avisos novos e, se permitido, mostra a notificacao do aparelho
+const bell = document.querySelector('[data-bell]');
+if (bell) {
+    const badge = bell.querySelector('[data-bell-count]');
+    let known = Number(badge.textContent) || 0;
+    bell.addEventListener('click', () => {
+        if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    });
+    setInterval(async () => {
+        const response = await fetch(bell.dataset.bell, { headers: { Accept: 'application/json' } }).catch(() => null);
+        if (!response?.ok) return;
+        const { unread, latest } = await response.json();
+        badge.textContent = unread;
+        badge.classList.toggle('d-none', unread === 0);
+        if (unread > known && latest && 'Notification' in window && Notification.permission === 'granted') {
+            const registration = await navigator.serviceWorker?.getRegistration();
+            const options = { body: latest.message, tag: latest.number, icon: '/icons/192.png' };
+            registration ? registration.showNotification(`${latest.number} · ${latest.title}`, options)
+                : new Notification(`${latest.number} · ${latest.title}`, options);
+        }
+        known = unread;
+    }, 30000);
+}
+
+// Quadro de tarefas: arrastar e soltar
+const token = document.querySelector('meta[name="board-token"]')?.content;
+if (token) {
+    let dragged = null;
+    document.querySelectorAll('.board-card').forEach((card) => {
+        card.addEventListener('dragstart', () => { dragged = card; card.classList.add('dragging'); });
+        card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    });
+    document.querySelectorAll('.board-column').forEach((column) => {
+        const list = column.querySelector('.board-list');
+        column.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            column.classList.add('over');
+            const after = [...list.querySelectorAll('.board-card:not(.dragging)')]
+                .find((c) => event.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+            if (dragged) list.insertBefore(dragged, after || null);
+        });
+        column.addEventListener('dragleave', (event) => { if (!column.contains(event.relatedTarget)) column.classList.remove('over'); });
+        column.addEventListener('drop', async (event) => {
+            event.preventDefault();
+            column.classList.remove('over');
+            if (!dragged) return;
+            const response = await fetch(dragged.dataset.move, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token },
+                body: JSON.stringify({ status: column.dataset.column, order: [...list.querySelectorAll('.board-card')].map((c) => Number(c.dataset.id)) }),
+            }).catch(() => null);
+            if (!response?.ok) { window.location.reload(); return; }
+            document.querySelectorAll('.board-column').forEach((c) => { c.querySelector('[data-count]').textContent = c.querySelectorAll('.board-card').length; });
+        });
+    });
+}
+
+// Instalavel como aplicativo (PWA)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

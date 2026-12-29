@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Rules\Turnstile;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class LoginController extends Controller
             'email' => ['required', 'string', 'email', 'max:180'],
             'password' => ['required', 'string', 'max:200'],
         ]);
+        $request->validate(Turnstile::rules());
 
         $key = 'login|'.Str::lower($data['email']).'|'.$request->ip();
 
@@ -39,7 +41,7 @@ class LoginController extends Controller
         }
 
         // Conta desativada responde igual a senha errada
-        if (! Auth::attempt($data + ['is_active' => true], $request->boolean('remember'))) {
+        if (! Auth::validate($data + ['is_active' => true])) {
             RateLimiter::hit($key, 60);
             Audit::log('auth.failed', changes: ['email' => $data['email']]);
 
@@ -47,6 +49,17 @@ class LoginController extends Controller
         }
 
         RateLimiter::clear($key);
+        $user = Auth::getLastAttempted();
+
+        // Com duas etapas ligadas, a senha certa ainda não entra
+        if ($user->two_factor_confirmed_at) {
+            $request->session()->regenerate();
+            $request->session()->put('two_factor', ['id' => $user->id, 'remember' => $request->boolean('remember'), 'at' => now()->timestamp]);
+
+            return redirect()->route('two-factor');
+        }
+
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
         $request->user()->forceFill(['last_login_at' => now()])->saveQuietly();
         Audit::log('auth.login');

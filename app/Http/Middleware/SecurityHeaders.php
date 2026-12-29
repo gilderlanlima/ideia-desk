@@ -19,7 +19,7 @@ class SecurityHeaders
 
         if (! app()->isLocal() || ! file_exists(public_path('hot'))) {
             $response->headers->set('Content-Security-Policy',
-                "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+                "default-src 'self'; ".$this->turnstileSources()."img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
         }
 
         // Páginas de quem está logado não ficam em cache
@@ -32,5 +32,12 @@ class SecurityHeaders
         }
 
         return $response;
+    }
+
+    private function turnstileSources(): string
+    {
+        $cf = 'https://challenges.cloudflare.com';
+
+        return \App\Rules\Turnstile::enabled() ? "script-src 'self' {$cf}; frame-src {$cf}; connect-src 'self' {$cf}; " : '';
     }
 }

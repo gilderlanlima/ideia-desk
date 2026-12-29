@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
+use App\Models\Category;
 use App\Models\Company;
 use App\Models\Equipment;
 use App\Models\Ticket;
@@ -22,11 +23,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class TicketController extends Controller
 {
     public const VIEWS = ['abertos' => 'Em aberto', 'aguardando' => 'Aguardando resposta', 'concluidos' => 'Encerrados', 'todos' => 'Todos'];
-
-    private const PHOTOS = [
-        'photos' => ['array', 'max:6'],
-        'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192', 'dimensions:max_width=8000,max_height=8000'],
-    ];
 
     public function __construct(private TicketService $tickets) {}
 
@@ -61,6 +57,7 @@ class TicketController extends Controller
         return view('tickets.create', [
             'companies' => $companies,
             'selected' => $current->get()?->id,
+            'categories' => Category::options(),
             'equipment' => Equipment::whereIn('company_id', $companies->pluck('id'))->where('status', '!=', 'baixado')->orderBy('name')->get()->groupBy('company_id'),
         ]);
     }
@@ -73,13 +70,15 @@ class TicketController extends Controller
             'description' => ['required', 'string', 'max:10000'],
             'urgent' => ['required', 'boolean'],
             'equipment_id' => ['nullable', Rule::exists('equipment', 'id')->where('company_id', (int) $request->input('company_id'))],
-        ] + self::PHOTOS);
+            'category_id' => ['nullable', Rule::exists('categories', 'id')->where('is_active', true)],
+        ] + Ticket::PHOTO_RULES);
 
         $company = Company::visibleTo($request->user())->find($data['company_id']);
         abort_unless($company && Gate::allows('createIn', [Ticket::class, $company]), 404);
 
         $ticket = $this->tickets->open($company, $request->user(), $data['title'], $data['description'],
-            (bool) $data['urgent'], $request->file('photos', []), isset($data['equipment_id']) ? (int) $data['equipment_id'] : null);
+            (bool) $data['urgent'], $request->file('photos', []), isset($data['equipment_id']) ? (int) $data['equipment_id'] : null,
+            isset($data['category_id']) ? (int) $data['category_id'] : null);
 
         return redirect()->route('tickets.show', $ticket)->with('status', "Chamado {$ticket->number} aberto. Acompanhe por aqui.");
     }
@@ -88,24 +87,18 @@ class TicketController extends Controller
     {
         $this->ensureVisible($ticket);
         $internal = Gate::allows('seeInternal', $ticket);
-        $ticket->load(['company', 'requester', 'assignee', 'equipment']);
-
-        $comments = $ticket->comments()->with(['user', 'attachments'])->when(! $internal, fn ($q) => $q->where('is_internal', false))->get();
-        $events = $ticket->events()->with('user')->get();
-        // Comentários e eventos na mesma linha do tempo
-        $timeline = $comments->concat($events)->sortBy(fn ($item) => [$item->created_at->timestamp, $item instanceof \App\Models\TicketComment, $item->id])->values();
+        $ticket->load(['company', 'requester', 'assignee', 'equipment', 'category']);
 
         return view('tickets.show', [
             'ticket' => $ticket,
-            'timeline' => $timeline,
+            'timeline' => $ticket->timeline($internal),
+            'categories' => Category::options(),
+            'entries' => Gate::allows('seeInternal', $ticket) ? $ticket->timeEntries()->with('user')->latest('worked_on')->get() : collect(),
             'photos' => $ticket->attachments()->whereNull('comment_id')->get(),
             // Quem atende vê os códigos das máquinas da loja sem sair do chamado
-            'machines' => Gate::allows('attend', $ticket)
-                ? Equipment::where('company_id', $ticket->company_id)->where('status', '!=', 'baixado')
-                    ->where(fn ($q) => $q->whereNotNull('anydesk')->orWhereNotNull('teamviewer'))->orderBy('name')->get()
-                    ->sortBy(fn ($e) => $e->id === $ticket->equipment_id ? 0 : 1)
-                : collect(),
-            'attendants' => Gate::allows('attend', $ticket) ? $this->attendants($ticket) : collect(),
+            // Quem atende vê os códigos das máquinas da loja sem sair do chamado
+            'machines' => Gate::allows('attend', $ticket) ? $ticket->remoteMachines() : collect(),
+            'attendants' => Gate::allows('attend', $ticket) ? $ticket->attendants() : collect(),
         ]);
     }
 
@@ -114,7 +107,7 @@ class TicketController extends Controller
         $this->ensureVisible($ticket);
         Gate::authorize('comment', $ticket);
 
-        $data = $request->validate(['body' => ['nullable', 'required_without:photos', 'string', 'max:10000'], 'internal' => ['boolean']] + self::PHOTOS);
+        $data = $request->validate(['body' => ['nullable', 'required_without:photos', 'string', 'max:10000'], 'internal' => ['boolean']] + Ticket::PHOTO_RULES);
         $internal = $request->boolean('internal') && Gate::allows('attend', $ticket);
 
         $this->tickets->comment($ticket, $request->user(), $data['body'] ?? null, $internal, $request->file('photos', []));
@@ -131,8 +124,9 @@ class TicketController extends Controller
         $data = $request->validate([
             'status' => ['required', Rule::enum(TicketStatus::class)],
             'priority' => ['required', Rule::enum(TicketPriority::class)],
-            'assignee_id' => ['nullable', Rule::in($this->attendants($ticket)->pluck('id')->all())],
+            'assignee_id' => ['nullable', Rule::in($ticket->attendants()->pluck('id')->all())],
             'due_date' => ['nullable', 'date_format:Y-m-d'],
+            'category_id' => ['nullable', 'exists:categories,id'],
         ]);
 
         $this->tickets->update($ticket, $request->user(), $data + ['assignee_id' => null, 'due_date' => null]);
@@ -181,12 +175,4 @@ class TicketController extends Controller
         return $current->available()->filter(fn (Company $c) => Gate::allows('createIn', [Ticket::class, $c]))->values();
     }
 
-    /** Quem pode ser responsável: masters e o suporte daquela empresa. */
-    private function attendants(Ticket $ticket)
-    {
-        return User::where('is_active', true)
-            ->where(fn ($q) => $q->where('is_master', true)->orWhereHas('memberships', fn ($m) => $m
-                ->where('company_id', $ticket->company_id)->whereHas('role', fn ($r) => $r->where('key', 'support'))))
-            ->orderBy('name')->get();
-    }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\Turnstile;
 use App\Support\Audit;
 use App\Support\Sessions;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ class PasswordResetController extends Controller
 
     public function send(Request $request): RedirectResponse
     {
-        $request->validate(['email' => ['required', 'email']]);
+        $request->validate(['email' => ['required', 'email']] + Turnstile::rules());
         Password::sendResetLink($request->only('email'));
 
         // Mesma resposta com ou sem cadastro, para não revelar quem existe

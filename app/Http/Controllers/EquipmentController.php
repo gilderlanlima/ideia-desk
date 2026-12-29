@@ -10,7 +10,6 @@ use App\Support\CurrentCompany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EquipmentController extends Controller
@@ -100,21 +99,7 @@ class EquipmentController extends Controller
 
     private function validated(Request $request): array
     {
-        $text = fn (int $max) => ['nullable', 'string', "max:{$max}"];
-
-        return $request->validate([
-            'company_id' => ['required', 'integer'],
-            'type' => ['required', Rule::in(array_keys(Equipment::TYPES))],
-            'name' => ['required', 'string', 'max:120'],
-            'status' => ['required', Rule::in(array_keys(Equipment::STATUSES))],
-            'sector' => $text(80), 'user_name' => $text(120), 'brand' => $text(80), 'model' => $text(120),
-            'serial' => $text(80), 'asset_tag' => $text(40), 'os' => $text(80), 'notes' => $text(5000),
-            'anydesk' => ['nullable', 'string', 'max:60', 'regex:/^[\w @.\-]+$/'],
-            'teamviewer' => ['nullable', 'string', 'max:60', 'regex:/^[\d ]+$/'],
-            'ip' => ['nullable', 'ip'],
-            'purchased_at' => ['nullable', 'date_format:Y-m-d'],
-            'warranty_until' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+        return $request->validate(Equipment::rules());
     }
 
     private function companiesSeen(Request $request, CurrentCompany $current): array

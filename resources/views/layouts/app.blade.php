@@ -18,6 +18,13 @@
                 @can('viewAny', \App\Models\Equipment::class)
                     <a @class(['nav-link', 'active' => request()->routeIs('equipment.*')]) href="{{ route('equipment.index') }}"><i class="bi bi-pc-display"></i> Equipamentos</a>
                 @endcan
+                @if (\App\Support\Staff::isStaff($me))
+                    <a @class(['nav-link', 'active' => request()->routeIs('projects.*', 'tasks.*')]) href="{{ route('projects.index') }}"><i class="bi bi-kanban"></i> Projetos</a>
+                    <a @class(['nav-link', 'active' => request()->routeIs('calendar')]) href="{{ route('calendar') }}"><i class="bi bi-calendar3"></i> Calendário</a>
+                @endif
+                @can('viewAny', \App\Models\Equipment::class)
+                    <a @class(['nav-link', 'active' => request()->routeIs('reports.*')]) href="{{ route('reports.index') }}"><i class="bi bi-bar-chart"></i> Relatórios</a>
+                @endcan
                 @can('view-companies')
                     <a @class(['nav-link', 'active' => request()->routeIs('companies.*')]) href="{{ route('companies.index') }}"><i class="bi bi-building"></i> Empresas</a>
                 @endcan
@@ -26,6 +33,8 @@
                 @endcan
                 @can('manage-platform')
                     <div class="nav-title">Administração</div>
+                    <a @class(['nav-link', 'active' => request()->routeIs('settings')]) href="{{ route('settings') }}"><i class="bi bi-gear"></i> Configurações</a>
+                    <a @class(['nav-link', 'active' => request()->routeIs('asana.*')]) href="{{ route('asana.index') }}"><i class="bi bi-box-arrow-in-down"></i> Importar Asana</a>
                     <a @class(['nav-link', 'active' => request()->routeIs('audit')]) href="{{ route('audit') }}"><i class="bi bi-shield-check"></i> Auditoria</a>
                 @endcan
             </nav>
@@ -52,7 +61,12 @@
                 <strong class="text-truncate">{{ $currentCompany->get()->trade_name }}</strong>
             @endif
 
-            @include('partials.theme-toggle', ['class' => 'ms-auto'])
+            <a class="btn btn-outline-secondary position-relative ms-auto" href="{{ route('notifications.index') }}" aria-label="Avisos" data-bell="{{ route('notifications.count') }}">
+                <i class="bi bi-bell"></i>
+                @php($unread = $me->unreadNotifications()->count())
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger @if (! $unread) d-none @endif" data-bell-count>{{ $unread }}</span>
+            </a>
+            @include('partials.theme-toggle', ['class' => ''])
 
             <div class="dropdown">
                 <button class="btn d-flex align-items-center gap-2 p-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">

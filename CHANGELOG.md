@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 0.2.0 (29/12/2026)
+
+### Novidades
+- Aplicativo para Android e iPhone e API com acesso por token.
+- Categorias, prazos em horário comercial e registro de tempo gasto.
+- Avisos no sistema, no app e por e-mail.
+- E-mail: abrir e responder chamado, e recuperar senha.
+- Relatórios com exportação para Excel e PDF.
+- Projetos, quadro de tarefas e calendário.
+- Instalação como aplicativo pelo navegador (PWA), verificação em duas etapas e Cloudflare Turnstile.
+- Importação das tarefas do Asana.
+
 ## 0.1.0 (28/12/2026)
 
 Primeira versão do Ideia Desk, para testes locais.

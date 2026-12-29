@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Ideia Desk",
+    "slug": "ideia-desk",
+    "version": "0.2.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ideianobolso.ideiadesk",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.ideianobolso.ideiadesk",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f2f1d",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "O Ideia Desk usa a câmera para fotografar o problema do chamado.",
+          "photosPermission": "O Ideia Desk acessa suas fotos para anexar ao chamado.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-font"
+    ],
+    "extra": {
+      "apiUrl": "https://desk.ideianobolso.com"
+    }
+  }
+}

@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\DB;
 
 class TicketService
 {
-    public function __construct(private PhotoStorage $photos) {}
+    public function __construct(private PhotoStorage $photos, private Sla $sla, private Notifier $notifier) {}
 
     /** @param array<int, UploadedFile> $files */
-    public function open(Company $company, User $requester, string $title, string $description, bool $urgent, array $files = [], ?int $equipmentId = null): Ticket
+    public function open(Company $company, User $requester, string $title, string $description, bool $urgent, array $files = [], ?int $equipmentId = null, ?int $categoryId = null, string $origin = 'portal'): Ticket
     {
-        return DB::transaction(function () use ($company, $requester, $title, $description, $urgent, $files, $equipmentId) {
+        return DB::transaction(function () use ($company, $requester, $title, $description, $urgent, $files, $equipmentId, $categoryId, $origin) {
             $ticket = Ticket::create([
                 'company_id' => $company->id,
                 'number' => $this->nextNumber(),
@@ -27,9 +27,14 @@ class TicketService
                 'title' => $title,
                 'description' => $description,
                 'priority' => $urgent ? TicketPriority::Urgente : TicketPriority::Normal,
+                'category_id' => $categoryId,
+                'origin' => $origin,
             ]);
+            $this->sla->apply($ticket);
+            $ticket->save();
             $this->event($ticket, $requester, 'opened', 'abriu o chamado'.($urgent ? ' como urgente' : ''));
             $this->attach($ticket, $requester, $files);
+            $this->notifier->opened($ticket, $requester);
 
             return $ticket;
         });
@@ -50,10 +55,11 @@ class TicketService
 
             // Resposta de quem pediu devolve o chamado para a fila do suporte
             if ($user->id === $ticket->requester_id && $ticket->status === TicketStatus::AguardandoSolicitante) {
-                $this->moveTo($ticket, $user, $ticket->assignee_id ? TicketStatus::Atendimento : TicketStatus::Aberto);
+                $this->moveTo($ticket, $user, $ticket->assignee_id ? TicketStatus::Atendimento : TicketStatus::Aberto, false);
             }
 
             $ticket->touch();
+            $this->notifier->commented($ticket, $user, $internal);
 
             return $comment;
         });
@@ -67,17 +73,23 @@ class TicketService
             if ($ticket->isDirty('assignee_id')) {
                 $name = $ticket->assignee_id ? User::find($ticket->assignee_id)->name : 'ninguém';
                 $this->event($ticket, $user, 'assignee', "definiu o responsável: {$name}");
+                $this->notifier->assigned($ticket, $user);
             }
 
             $ticket->priority = TicketPriority::from($data['priority']);
             if ($ticket->isDirty('priority')) {
                 $this->event($ticket, $user, 'priority', 'mudou a prioridade para '.$ticket->priority->label());
+                $this->sla->apply($ticket);
             }
 
             $ticket->due_date = $data['due_date'] ?: null;
             if ($ticket->isDirty('due_date')) {
                 $this->event($ticket, $user, 'due_date', $ticket->due_date
                     ? 'previu a conclusão para '.$ticket->due_date->format('d/m/Y') : 'retirou a data prevista');
+            }
+
+            if (array_key_exists('category_id', $data)) {
+                $ticket->category_id = $data['category_id'] ?: null;
             }
 
             $this->moveTo($ticket, $user, TicketStatus::from($data['status']));
@@ -95,13 +107,14 @@ class TicketService
         });
     }
 
-    public function moveTo(Ticket $ticket, User $user, TicketStatus $status): void
+    public function moveTo(Ticket $ticket, User $user, TicketStatus $status, bool $notify = true): void
     {
         if ($ticket->status === $status) {
             return;
         }
 
         $this->event($ticket, $user, 'status', 'mudou o status de '.$ticket->status->label().' para '.$status->label());
+        $this->sla->onStatusChange($ticket, $status);
         $ticket->status = $status;
         $ticket->started_at ??= $status === TicketStatus::Atendimento ? now() : null;
         $ticket->resolved_at = match ($status) {
@@ -110,6 +123,10 @@ class TicketService
         };
         $ticket->closed_at = $status->isFinished() ? now() : null;
         $ticket->save();
+
+        if ($notify) {
+            $this->notifier->statusChanged($ticket, $user);
+        }
     }
 
     private function attach(Ticket $ticket, User $user, array $files, ?TicketComment $comment = null): void
@@ -128,9 +145,9 @@ class TicketService
         ]);
     }
 
-    private function nextNumber(): string
+    public function nextNumber(?int $year = null): string
     {
-        $year = (int) now(config('ideiadesk.timezone'))->year;
+        $year ??= (int) now(config('ideiadesk.timezone'))->year;
         DB::table('ticket_sequences')->insertOrIgnore(['year' => $year, 'last_number' => 0]);
         $next = DB::table('ticket_sequences')->where('year', $year)->lockForUpdate()->value('last_number') + 1;
         DB::table('ticket_sequences')->where('year', $year)->update(['last_number' => $next]);
