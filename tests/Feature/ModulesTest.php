@@ -95,6 +95,24 @@ class ModulesTest extends TestCase
         $this->actingAs($this->member($this->b, 'support'))->get("/projetos/{$project->id}")->assertNotFound();
     }
 
+    public function test_activity_diary_is_personal_and_for_the_team(): void
+    {
+        $today = now('America/Sao_Paulo')->toDateString();
+        $base = ['happened_on' => $today, 'company_id' => $this->a->id, 'minutes' => 30];
+        $this->actingAs($this->support)->post('/atividades', $base + ['description' => 'Configurei o roteador', 'is_done' => 1])->assertSessionHasNoErrors();
+        $this->post('/atividades', $base + ['description' => '=Ligar para a operadora', 'is_done' => 0])->assertSessionHasNoErrors();
+        $this->get('/atividades')->assertOk()->assertSee('Configurei o roteador')->assertSee('A fazer');
+
+        $pending = \App\Models\Activity::where('is_done', false)->firstOrFail();
+        $this->post("/atividades/{$pending->id}/concluir")->assertRedirect();
+        $this->assertStringContainsString("'=Ligar", $this->get('/atividades?formato=csv')->assertOk()->streamedContent());
+        $this->post('/atividades', ['company_id' => $this->b->id, 'description' => 'x', 'happened_on' => $today, 'is_done' => 1])->assertSessionHasErrors('company_id');
+
+        $this->actingAs($this->member($this->b, 'support'))->get('/atividades')->assertDontSee('Configurei o roteador');
+        $this->get("/atividades/{$pending->id}")->assertNotFound();
+        $this->actingAs($this->store)->get('/atividades')->assertForbidden();
+    }
+
     public function test_asana_import_routes_by_store_without_duplicating_and_hides_from_stores(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'csv');
@@ -113,6 +131,9 @@ class ModulesTest extends TestCase
         $this->assertSame($this->b->id, $old->company_id);
         $this->assertSame('concluido', $old->status->value);
         $this->assertStringStartsWith('ID-2025-', $old->number);
+        $this->assertSame('Lojas', $old->project->name);
+        $this->actingAs($master)->get('/projetos')->assertSee('Escritorio');
+        $this->get("/projetos/{$old->project_id}")->assertOk()->assertSee('Trocar mouse');
         $this->assertSame('Central', Ticket::where('external_id', '2')->firstOrFail()->company->trade_name);
 
         $shared = $this->member($this->b, 'requester', ['ticket_scope' => 'company']);

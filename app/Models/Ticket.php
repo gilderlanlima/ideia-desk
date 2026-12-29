@@ -13,7 +13,7 @@ use LogicException;
 
 class Ticket extends Model
 {
-    protected $fillable = ['company_id', 'number', 'requester_id', 'assignee_id', 'equipment_id', 'title', 'description', 'status', 'priority', 'origin', 'due_date', 'category_id', 'external_id'];
+    protected $fillable = ['company_id', 'number', 'requester_id', 'assignee_id', 'equipment_id', 'title', 'description', 'status', 'priority', 'origin', 'due_date', 'category_id', 'external_id', 'project_id'];
 
     protected $attributes = ['status' => 'novo', 'priority' => 'normal', 'origin' => 'portal'];
 
@@ -116,6 +116,11 @@ class Ticket extends Model
             $this->resolve_due_at->lessThan(now()->addHours(2)) => 'vencendo',
             default => 'ok',
         };
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     public function category(): BelongsTo

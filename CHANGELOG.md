@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.3.0 (29/12/2026)
+
+### Novidades
+- Registro de atividades do dia a dia, com pendências, tempo gasto e exportação para Excel.
+- Projetos mostram o que foi importado do Asana, com busca.
+- A versão do sistema aparece na tela de entrada.
+
 ## 0.2.1 (29/12/2026)
 
 ### Correções

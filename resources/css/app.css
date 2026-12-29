@@ -207,3 +207,5 @@ input[data-photos]:focus-visible ~ .photo-preview, .photo-drop:focus-within { ou
     .calendar-head, .calendar-day.empty, .calendar-day.outside { display: none; }
     .calendar-day { min-height: 0; }
 }
+
+.board-ticket { margin-top: 0.5rem; cursor: pointer; }

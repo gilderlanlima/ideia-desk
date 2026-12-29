@@ -23,7 +23,10 @@ class ProjectController extends Controller
 
         return view('projects.index', [
             'projects' => Project::visibleTo($request->user())->where('is_archived', $request->boolean('arquivados'))
-                ->with('company')->withCount(['tasks', 'tasks as open_count' => fn ($q) => $q->where('status', '!=', 'feito')])
+                ->with('company')->withCount([
+                    'tasks', 'tasks as open_count' => fn ($q) => $q->where('status', '!=', 'feito'),
+                    'tickets', 'tickets as open_tickets_count' => fn ($q) => $q->whereNotIn('status', ['concluido', 'cancelado']),
+                ])
                 ->orderBy('name')->get(),
             'companies' => $this->companies($request),
             'archived' => $request->boolean('arquivados'),
@@ -47,7 +50,20 @@ class ProjectController extends Controller
     {
         $this->ensureVisible($request, $project);
 
+        $search = trim((string) $request->query('q'));
+        $tickets = fn () => Ticket::visibleTo($request->user())->where('project_id', $project->id)->with(['company', 'assignee'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('title', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%")));
+        $finished = ['concluido', 'cancelado', 'resolvido'];
+        $working = ['atendimento', 'execucao', 'aguardando_solicitante', 'aguardando_terceiro'];
+
         return view('projects.show', [
+            'search' => $search,
+            'ticketColumns' => [
+                'afazer' => $tickets()->whereNotIn('status', [...$finished, ...$working])->latest('updated_at')->get(),
+                'fazendo' => $tickets()->whereIn('status', $working)->latest('updated_at')->get(),
+            ],
+            // Os concluídos podem ser centenas: paginados embaixo do quadro
+            'done' => $tickets()->whereIn('status', $finished)->latest('created_at')->paginate(25)->withQueryString(),
             'project' => $project->load('company'),
             'columns' => $project->tasks()->with('assignee')->orderBy('position')->orderBy('id')->get()->groupBy('status'),
             'members' => $project->members(),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AsanaController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -68,6 +69,13 @@ Route::middleware(['auth', 'account'])->group(function () {
 
     Route::get('relatorios', ReportController::class)->name('reports.index');
     Route::get('relatorios/{format}', ReportController::class)->whereIn('format', ['csv', 'pdf'])->name('reports.export');
+
+    Route::get('atividades', [ActivityController::class, 'index'])->name('activities.index');
+    Route::post('atividades', [ActivityController::class, 'store'])->name('activities.store');
+    Route::get('atividades/{activity}', [ActivityController::class, 'edit'])->name('activities.edit');
+    Route::put('atividades/{activity}', [ActivityController::class, 'update'])->name('activities.update');
+    Route::post('atividades/{activity}/concluir', [ActivityController::class, 'done'])->name('activities.done');
+    Route::delete('atividades/{activity}', [ActivityController::class, 'destroy'])->name('activities.destroy');
 
     Route::get('projetos', [ProjectController::class, 'index'])->name('projects.index');
     Route::post('projetos', [ProjectController::class, 'store'])->name('projects.store');

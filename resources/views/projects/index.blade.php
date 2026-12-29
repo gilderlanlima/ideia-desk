@@ -12,7 +12,7 @@
             <div class="col-md-6"><a class="card h-100 text-decoration-none text-reset" href="{{ route('projects.show', $project) }}"><div class="card-body">
                 <div class="fw-bold">{{ $project->name }}</div>
                 <div class="small text-secondary">{{ $project->company?->trade_name ?? 'Interno' }}</div>
-                <div class="small mt-2">{{ $project->open_count }} em aberto de {{ $project->tasks_count }}</div>
+                <div class="small mt-2">{{ $project->open_count + $project->open_tickets_count }} em aberto de {{ $project->tasks_count + $project->tickets_count }}</div>
             </div></a></div>
         @empty
             <p class="text-secondary">Nenhum projeto ainda. Crie o primeiro ao lado.</p>

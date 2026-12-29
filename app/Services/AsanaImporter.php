@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Models\Company;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -131,6 +132,7 @@ class AsanaImporter
                 'High' => TicketPriority::Alta, 'Low' => TicketPriority::Baixa, default => TicketPriority::Normal,
             },
             'origin' => 'asana',
+            'project_id' => Project::firstOrCreate(['company_id' => null, 'name' => mb_substr($this->project($row), 0, 120)], ['description' => 'Importado do Asana'])->id,
             'external_id' => $row['Task ID'],
             'due_date' => ($row['Due Date'] ?? '') ?: null,
             'created_at' => $created,

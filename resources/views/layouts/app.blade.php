@@ -19,6 +19,7 @@
                     <a @class(['nav-link', 'active' => request()->routeIs('equipment.*')]) href="{{ route('equipment.index') }}"><i class="bi bi-pc-display"></i> Equipamentos</a>
                 @endcan
                 @if (\App\Support\Staff::isStaff($me))
+                    <a @class(['nav-link', 'active' => request()->routeIs('activities.*')]) href="{{ route('activities.index') }}"><i class="bi bi-journal-check"></i> Atividades</a>
                     <a @class(['nav-link', 'active' => request()->routeIs('projects.*', 'tasks.*')]) href="{{ route('projects.index') }}"><i class="bi bi-kanban"></i> Projetos</a>
                     <a @class(['nav-link', 'active' => request()->routeIs('calendar')]) href="{{ route('calendar') }}"><i class="bi bi-calendar3"></i> Calendário</a>
                 @endif

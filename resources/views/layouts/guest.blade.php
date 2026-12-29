@@ -18,6 +18,7 @@
         <div>
             @include('partials.alerts')
             @yield('content')
+            <p class="text-center text-secondary small mt-4 mb-0">Versão {{ config('ideiadesk.version') }}</p>
         </div>
     </main>
 </div>

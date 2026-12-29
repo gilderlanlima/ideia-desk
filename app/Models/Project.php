@@ -37,6 +37,12 @@ class Project extends Model
         return $this->hasMany(Task::class);
     }
 
+    /** Chamados ligados ao projeto (o histórico do Asana). */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class);
+    }
+
     /** Quem pode receber tarefa deste projeto. */
     public function members()
     {
