@@ -109,7 +109,7 @@ if (bell) {
         badge.classList.toggle('d-none', unread === 0);
         if (unread > known && latest && 'Notification' in window && Notification.permission === 'granted') {
             const registration = await navigator.serviceWorker?.getRegistration();
-            const options = { body: latest.message, tag: latest.number, icon: '/icons/192.png' };
+            const options = { body: latest.message, tag: latest.number, icon: '/pwa/192.png' };
             registration ? registration.showNotification(`${latest.number} · ${latest.title}`, options)
                 : new Notification(`${latest.number} · ${latest.title}`, options);
         }

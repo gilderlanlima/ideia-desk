@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.2.1 (29/12/2026)
+
+### Correções
+- Publicação no servidor: faltava a extensão zip do PHP, usada pela leitura de e-mail.
+- Ícones do aplicativo instalável não carregavam no servidor.
+
 ## 0.2.0 (29/12/2026)
 
 ### Novidades

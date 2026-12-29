@@ -1,9 +1,9 @@
 // Guarda so arquivos estaticos. Paginas com dados nunca ficam no aparelho.
-const CACHE = 'ideiadesk-v1';
+const CACHE = 'ideiadesk-v2';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE, '/icons/192.png'])).then(() => self.skipWaiting()));
+    event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE, '/pwa/192.png'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -17,7 +17,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-    if (url.pathname.startsWith('/build/') || url.pathname.startsWith('/icons/')) {
+    if (url.pathname.startsWith('/build/') || url.pathname.startsWith('/pwa/')) {
         event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then((response) => {
             if (response.ok) {
                 const copy = response.clone();

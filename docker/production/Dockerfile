@@ -9,9 +9,9 @@ RUN npm run build && test -f public/build/manifest.json
 
 FROM php:8.3-apache
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libwebp-dev unzip \
+ && apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libwebp-dev libzip-dev unzip \
  && docker-php-ext-configure gd --with-jpeg --with-webp \
- && docker-php-ext-install -j"$(nproc)" gd pdo_mysql exif opcache \
+ && docker-php-ext-install -j"$(nproc)" gd pdo_mysql exif opcache zip \
  && rm -rf /var/lib/apt/lists/* \
  && a2enmod rewrite \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
