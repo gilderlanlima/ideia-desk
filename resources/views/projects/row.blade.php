@@ -7,9 +7,11 @@
     </form>
     <a class="plist-name" href="{{ request()->fullUrlWithQuery(['item' => $item->id]) }}">
         <span class="text-truncate">{{ $item->title }}</span>
+        @if ($item->priority->value !== 'normal')<span class="badge text-bg-{{ $item->priority->color() }}">{{ $item->priority->label() }}</span>@endif
         @if ($item->comments_count)<span class="plist-count">{{ $item->comments_count }} <i class="bi bi-chat"></i></span>@endif
         @if ($item->attachments_count)<span class="plist-count">{{ $item->attachments_count }} <i class="bi bi-paperclip"></i></span>@endif
     </a>
+    <span class="plist-store">{{ $item->company->trade_name }}</span>
     <span class="plist-who">{{ $item->assignee?->name }}</span>
     <span class="plist-date">{{ $item->due_date?->format('d/m/Y') }}</span>
 </li>

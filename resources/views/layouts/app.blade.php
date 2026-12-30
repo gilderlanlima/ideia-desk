@@ -20,8 +20,25 @@
                 @endcan
                 @if (\App\Support\Staff::isStaff($me))
                     <a @class(['nav-link', 'active' => request()->routeIs('activities.*')]) href="{{ route('activities.index') }}"><i class="bi bi-journal-check"></i> Atividades</a>
-                    <a @class(['nav-link', 'active' => request()->routeIs('projects.*', 'tasks.*')]) href="{{ route('projects.index') }}"><i class="bi bi-kanban"></i> Projetos</a>
+                    @php($menuProjects = \App\Models\Project::visibleTo($me)->where('is_archived', false)->orderBy('name')->get(['id', 'name', 'color', 'priority']))
+                    <details class="nav-sub" @if (request()->routeIs('projects.*', 'tasks.*')) open @endif>
+                        <summary @class(['nav-link', 'active' => request()->routeIs('projects.*', 'tasks.*')])><i class="bi bi-kanban"></i> Projetos <i class="bi bi-chevron-down nav-sub-arrow"></i></summary>
+                        @foreach ($menuProjects as $menuProject)
+                            <a @class(['nav-link', 'current' => request()->route('project')?->id === $menuProject->id]) href="{{ route('projects.show', $menuProject) }}"><span class="pdot pc-{{ $menuProject->color }}"></span>{{ $menuProject->name }}</a>
+                        @endforeach
+                        <a @class(['nav-link', 'current' => request()->routeIs('projects.index')]) href="{{ route('projects.index') }}">Todos e novo projeto</a>
+                    </details>
                     <a @class(['nav-link', 'active' => request()->routeIs('calendar')]) href="{{ route('calendar') }}"><i class="bi bi-calendar3"></i> Calendário</a>
+                @else
+                    @php($storeItems = \App\Models\Project::itemsForStore($me)->with('project:id,name')->get(['id', 'project_id'])->unique('project_id')->sortBy('project.name'))
+                    @if ($storeItems->isNotEmpty())
+                        <details class="nav-sub" @if (request()->routeIs('store.projects')) open @endif>
+                            <summary @class(['nav-link', 'active' => request()->routeIs('store.projects')])><i class="bi bi-kanban"></i> Projetos <i class="bi bi-chevron-down nav-sub-arrow"></i></summary>
+                            @foreach ($storeItems as $storeItem)
+                                <a class="nav-link" href="{{ route('store.projects', ['item' => $storeItem->id]) }}">{{ $storeItem->project->name }}</a>
+                            @endforeach
+                        </details>
+                    @endif
                 @endif
                 @can('viewAny', \App\Models\Equipment::class)
                     <a @class(['nav-link', 'active' => request()->routeIs('reports.*')]) href="{{ route('reports.index') }}"><i class="bi bi-bar-chart"></i> Relatórios</a>
@@ -34,6 +51,7 @@
                 @endcan
                 @can('manage-platform')
                     <div class="nav-title">Administração</div>
+                    <a @class(['nav-link', 'active' => request()->routeIs('groups.*')]) href="{{ route('groups.index') }}"><i class="bi bi-diagram-3"></i> Grupos</a>
                     <a @class(['nav-link', 'active' => request()->routeIs('settings')]) href="{{ route('settings') }}"><i class="bi bi-gear"></i> Configurações</a>
                     <a @class(['nav-link', 'active' => request()->routeIs('asana.*')]) href="{{ route('asana.index') }}"><i class="bi bi-box-arrow-in-down"></i> Importar Asana</a>
                     <a @class(['nav-link', 'active' => request()->routeIs('audit')]) href="{{ route('audit') }}"><i class="bi bi-shield-check"></i> Auditoria</a>

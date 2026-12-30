@@ -80,7 +80,7 @@ class TicketController extends Controller
         $user = $request->user();
         $attends = Gate::allows('attend', $ticket);
         $ticket->load(['company', 'requester', 'assignee', 'equipment']);
-        $photos = fn ($items) => $items->map(fn ($p) => ['id' => $p->id, 'path' => "tickets/{$ticket->id}/photos/{$p->id}"])->values();
+        $photos = fn ($items) => $items->filter->isImage()->map(fn ($p) => ['id' => $p->id, 'path' => "tickets/{$ticket->id}/photos/{$p->id}"])->values();
 
         return response()->json($this->summary($ticket) + [
             'description' => $ticket->description,

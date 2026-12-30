@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Models\Category;
 use App\Models\Company;
 use App\Models\Equipment;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\User;
@@ -158,11 +159,17 @@ class TicketController extends Controller
 
     public function photo(Ticket $ticket, TicketAttachment $attachment): StreamedResponse
     {
-        $this->ensureVisible($ticket);
         abort_unless($attachment->ticket_id === $ticket->id, 404);
-        abort_if($attachment->comment?->is_internal && ! Gate::allows('seeInternal', $ticket), 404);
+        // Item de projeto liberado: a loja vê o histórico inteiro, fotos incluídas
+        if (! Project::itemsForStore(auth()->user())->whereKey($ticket->id)->exists()) {
+            $this->ensureVisible($ticket);
+            abort_if($attachment->comment?->is_internal && ! Gate::allows('seeInternal', $ticket), 404);
+        }
 
-        return Storage::disk('local')->response($attachment->path, $attachment->name);
+        // Só foto e PDF abrem no navegador; o resto é baixado, para um arquivo não rodar como página do sistema
+        return $attachment->isImage() || str_ends_with(strtolower($attachment->path), '.pdf')
+            ? Storage::disk('local')->response($attachment->path, $attachment->name)
+            : Storage::disk('local')->download($attachment->path, $attachment->name);
     }
 
     private function ensureVisible(Ticket $ticket): void

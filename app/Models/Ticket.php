@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
+use App\Support\Access;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -59,11 +60,19 @@ class Ticket extends Model
             }
         }
 
-        return $query->where(fn (Builder $q) => $q
+        $usual = fn (Builder $q) => $q
             ->whereIn('company_id', $all)
             // Histórico importado e itens de projeto são da equipe: a loja não vê
             ->orWhere(fn (Builder $s) => $s->whereIn('company_id', $shared)->whereNotIn('origin', ['asana', 'projeto']))
-            ->orWhere(fn (Builder $o) => $o->whereIn('company_id', $own)->where('requester_id', $user->id)));
+            ->orWhere(fn (Builder $o) => $o->whereIn('company_id', $own)->where('requester_id', $user->id));
+
+        // Quem foi marcado entra; com alguém marcado, a regra de sempre deixa de valer
+        return $query->where(fn (Builder $q) => $q
+            ->whereIn('tickets.id', Access::myTickets($user))
+            ->orWhere(fn (Builder $p) => $p->whereNotIn('tickets.id', Access::restrictedTickets())->whereIn('project_id', Access::myProjects($user)))
+            ->orWhere(fn (Builder $d) => $d->whereNotIn('tickets.id', Access::restrictedTickets())
+                ->where(fn (Builder $n) => $n->whereNull('project_id')->orWhereNotIn('project_id', Access::restrictedProjects()))
+                ->where($usual)));
     }
 
     public const PHOTO_RULES = [

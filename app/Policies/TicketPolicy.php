@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Company;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Support\Access;
 
 class TicketPolicy
 {
@@ -27,7 +28,11 @@ class TicketPolicy
     /** Assumir, mudar status, prioridade, prazo e escrever nota interna. */
     public function attend(User $user, Ticket $ticket): bool
     {
-        return $user->is_master || self::role($user, $ticket->company_id) === 'support';
+        if ($user->is_master) {
+            return true;
+        }
+
+        return self::role($user, $ticket->company_id) === 'support' && in_array(Access::ticketLevel($user, $ticket), [null, 'participate'], true);
     }
 
     /** Notas internas: suporte e gestor. */
@@ -38,9 +43,13 @@ class TicketPolicy
 
     public function comment(User $user, Ticket $ticket): bool
     {
-        return ! $ticket->status->isFinished()
-            && $this->view($user, $ticket)
-            && self::role($user, $ticket->company_id) !== 'manager';
+        if ($ticket->status->isFinished() || ! $this->view($user, $ticket)) {
+            return false;
+        }
+
+        $level = Access::ticketLevel($user, $ticket);
+
+        return $level === null ? self::role($user, $ticket->company_id) !== 'manager' : $level === 'participate';
     }
 
     /** O solicitante confirma a solução ou diz que não resolveu. */

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TicketPriority;
 use App\Models\Company;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\Ticket;
 use App\Support\CurrentCompany;
+use App\Support\Access;
 use App\Support\Staff;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +29,8 @@ class ProjectController extends Controller
                     'tasks', 'tasks as open_count' => fn ($q) => $q->where('status', '!=', 'feito'),
                     'tickets', 'tickets as open_tickets_count' => fn ($q) => $q->whereNotIn('status', ['concluido', 'cancelado']),
                 ])
-                ->orderBy('name')->get(),
+                // O mais importante vem primeiro
+                ->orderByRaw("case priority when 'critica' then 0 when 'urgente' then 1 when 'alta' then 2 when 'normal' then 3 else 4 end")->orderBy('name')->get(),
             'companies' => $this->companies($request),
             'archived' => $request->boolean('arquivados'),
         ]);
@@ -41,7 +44,8 @@ class ProjectController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             // Projeto interno (sem empresa) é só do master
             'company_id' => [$request->user()->is_master ? 'nullable' : 'required', Rule::in($this->companies($request)->pluck('id')->all())],
-        ]);
+            'visible_to_stores' => ['nullable', 'boolean'],
+        ] + $this->appearanceRules());
 
         return redirect()->route('projects.show', Project::create($data));
     }
@@ -49,6 +53,12 @@ class ProjectController extends Controller
     public function show(Request $request, Project $project): View
     {
         $this->ensureVisible($request, $project);
+
+        // Lembra se a pessoa usa a lista ou o quadro
+        if (in_array($request->query('view'), ['lista', 'quadro'], true)) {
+            $request->session()->put('project_view', $request->query('view'));
+        }
+        $board = $request->session()->get('project_view') === 'quadro';
 
         $search = trim((string) $request->query('q'));
         $finished = ['concluido', 'cancelado', 'resolvido'];
@@ -65,7 +75,19 @@ class ProjectController extends Controller
             ? Ticket::visibleTo($request->user())->where('project_id', $project->id)->with(['company', 'assignee', 'requester'])->find($request->integer('item'))
             : null;
 
+        $columns = [];
+        if ($board) {
+            foreach (ProjectItemController::COLUMNS as $key => [, $statuses]) {
+                $query = $items()->whereIn('status', $statuses);
+                $columns[$key] = $key === 'done'
+                    ? $query->latest('updated_at')->limit(30)->get()
+                    : $query->get()->sort(fn (Ticket $a, Ticket $b) => [$a->project_position ?? PHP_INT_MAX] <=> [$b->project_position ?? PHP_INT_MAX] ?: strnatcasecmp($a->title, $b->title))->values();
+            }
+        }
+
         return view('projects.show', [
+            'board' => $board,
+            'columns' => $columns,
             'search' => $search,
             'open' => $open,
             // Os concluídos podem ser centenas: paginados embaixo da lista
@@ -86,6 +108,28 @@ class ProjectController extends Controller
         $project->update(['is_archived' => ! $project->is_archived]);
 
         return redirect()->route('projects.index')->with('status', $project->is_archived ? 'Projeto arquivado.' : 'Projeto reativado.');
+    }
+
+    public function shareWithStores(Request $request, Project $project): RedirectResponse
+    {
+        $this->ensureVisible($request, $project);
+        $project->update(['visible_to_stores' => ! $project->visible_to_stores]);
+
+        return redirect()->route('projects.show', $project)->with('status', $project->visible_to_stores
+            ? 'Cada loja passa a ver os itens dela, com o histórico.' : 'O projeto voltou a ser só da equipe.');
+    }
+
+    public function appearance(Request $request, Project $project): RedirectResponse
+    {
+        $this->ensureVisible($request, $project);
+        $project->update($request->validate($this->appearanceRules()));
+
+        return redirect()->route('projects.show', $project)->with('status', 'Cor e importância salvas.');
+    }
+
+    private function appearanceRules(): array
+    {
+        return ['color' => ['sometimes', Rule::in(array_keys(Project::COLORS))], 'priority' => ['sometimes', Rule::enum(TicketPriority::class)]];
     }
 
     public function storeTask(Request $request, Project $project): RedirectResponse
@@ -182,6 +226,8 @@ class ProjectController extends Controller
 
     private function ensureVisible(Request $request, Project $project): void
     {
+        // Quem foi marcado só para ver não altera o projeto
+        abort_if(! $request->isMethod('GET') && in_array(Access::projectLevel($request->user(), $project), ['view', 'none'], true), 403);
         abort_unless(Staff::isStaff($request->user()) && Project::visibleTo($request->user())->whereKey($project->id)->exists(), 404);
     }
 }

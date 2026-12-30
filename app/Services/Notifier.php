@@ -54,7 +54,7 @@ class Notifier
 
         try {
             Notification::send(
-                $users->filter(fn (?User $u) => $u && $u->is_active && $u->id !== $by->id),
+                $users->filter(fn (?User $u) => $u && $u->is_active && $u->id !== $by->id && $u->can('view', $ticket)),
                 new TicketNotification($ticket, $message),
             );
         } catch (Throwable $e) {

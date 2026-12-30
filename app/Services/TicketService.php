@@ -55,6 +55,35 @@ class TicketService
         });
     }
 
+    public function setPriority(Ticket $ticket, User $user, TicketPriority $priority): void
+    {
+        if ($ticket->priority === $priority) {
+            return;
+        }
+
+        DB::transaction(function () use ($ticket, $user, $priority) {
+            $ticket->priority = $priority;
+            $this->event($ticket, $user, 'priority', 'mudou a prioridade para '.$priority->label());
+            $this->sla->apply($ticket);
+            $ticket->save();
+        });
+    }
+
+    /** Passa o chamado para outra loja, com registros, anexos, linha do tempo e horas. */
+    public function moveToCompany(Ticket $ticket, Company $company, User $user): void
+    {
+        if ($ticket->company_id === $company->id) {
+            return;
+        }
+
+        DB::transaction(function () use ($ticket, $company, $user) {
+            // O equipamento é da loja antiga, então sai junto da troca
+            $ticket->forceFill(['company_id' => $company->id, 'equipment_id' => null])->save();
+            DB::table('time_entries')->where('ticket_id', $ticket->id)->update(['company_id' => $company->id]);
+            $this->event($ticket->unsetRelation('company'), $user, 'company', mb_substr("mudou para {$company->trade_name}", 0, 255));
+        });
+    }
+
     /** @param array<int, UploadedFile> $files */
     public function comment(Ticket $ticket, User $user, ?string $body, bool $internal, array $files = []): TicketComment
     {

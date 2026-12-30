@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.6.0 (30/12/2026)
+
+### Novidades
+- Quadro Kanban nos projetos: A fazer, Em andamento, Aguardando e Concluído, arrastando os cartões.
+- Cor e importância por projeto, e importância por tarefa.
+- Grupos de usuários e controle de quem vê ou participa de cada projeto e chamado.
+- Projetos compartilhados com as lojas, para consulta.
+- Projetos no menu lateral, painel de registros maior e loja de cada tarefa visível na lista.
+- Arquivos anexados aos registros, não só fotos.
+
 ## 0.5.0 (30/12/2026)
 
 ### Novidades

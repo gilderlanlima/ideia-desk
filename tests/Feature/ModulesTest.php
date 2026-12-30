@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\UserGroup;
 use App\Services\AsanaImporter;
 use App\Services\MailInbox;
 use App\Services\Sla;
@@ -232,5 +233,99 @@ class ModulesTest extends TestCase
         // A loja não vê o item, mesmo sendo dela; quem é de outra loja não mexe
         $this->actingAs($this->store)->get("/chamados/{$two->id}")->assertNotFound();
         $this->actingAs($this->member($this->b, 'support'))->post("/projetos/{$project->id}/itens/{$two->id}/registro", ['body' => 'x'])->assertNotFound();
+    }
+
+    public function test_item_do_projeto_pode_ser_atrelado_a_outra_loja(): void
+    {
+        $project = Project::create(['name' => 'Cupons']);
+        $admin = User::factory()->create(['is_master' => true]);
+        $this->actingAs($admin)->post("/projetos/{$project->id}/itens", ['title' => 'Item', 'company_id' => $this->a->id])->assertSessionHasNoErrors();
+        $ticket = Ticket::where('title', 'Item')->sole();
+        $this->post("/projetos/{$project->id}/itens/{$ticket->id}/registro", ['body' => 'Primeiro registro'])->assertSessionHasNoErrors();
+
+        $this->post("/projetos/{$project->id}/itens/{$ticket->id}/loja", ['company_id' => $this->b->id])->assertSessionHasNoErrors();
+
+        $this->assertSame($this->b->id, $ticket->refresh()->company_id);
+        $this->assertSame([$this->b->id], $ticket->comments()->pluck('company_id')->all());
+        $this->assertSame([$this->b->id], $ticket->events()->pluck('company_id')->unique()->values()->all());
+        $this->get("/projetos/{$project->id}?item={$ticket->id}")->assertOk()->assertSee('Loja Beta')->assertSee('Primeiro registro');
+    }
+
+    public function test_loja_ve_so_os_itens_dela_em_projeto_liberado(): void
+    {
+        $project = Project::create(['name' => 'Cupons']);
+        $admin = User::factory()->create(['is_master' => true]);
+        $this->actingAs($admin)->post("/projetos/{$project->id}/itens", ['title' => 'Item da Alfa', 'company_id' => $this->a->id]);
+        $this->post("/projetos/{$project->id}/itens", ['title' => 'Item da Beta', 'company_id' => $this->b->id]);
+        $mine = Ticket::where('title', 'Item da Alfa')->sole();
+        $this->post("/projetos/{$project->id}/itens/{$mine->id}/registro", ['body' => 'Vinte cupons enviados']);
+
+        $this->actingAs($this->store)->get('/loja/projetos')->assertOk()->assertDontSee('Item da Alfa');
+
+        $this->actingAs($admin)->post("/projetos/{$project->id}/loja")->assertSessionHasNoErrors();
+
+        $this->actingAs($this->store)->get('/loja/projetos?item='.$mine->id)->assertOk()
+            ->assertSee('Item da Alfa')->assertSee('Vinte cupons enviados')->assertDontSee('Item da Beta');
+        $this->post("/projetos/{$project->id}/loja")->assertNotFound();
+        $this->post("/projetos/{$project->id}/itens/{$mine->id}/registro", ['body' => 'x'])->assertNotFound();
+    }
+
+    public function test_projeto_com_acesso_marcado_so_abre_para_os_marcados(): void
+    {
+        $admin = User::factory()->create(['is_master' => true]);
+        $project = Project::create(['name' => 'Restrito', 'company_id' => $this->a->id]);
+        $this->actingAs($admin)->post("/projetos/{$project->id}/itens", ['title' => 'Folha de pagamento']);
+        $item = Ticket::where('title', 'Folha de pagamento')->sole();
+
+        // Sem marcação, o suporte da empresa vê como sempre
+        $this->actingAs($this->support)->get("/projetos/{$project->id}")->assertOk();
+
+        $group = UserGroup::create(['name' => 'Financeiro']);
+        $group->users()->sync([$this->store->id]);
+        $this->actingAs($admin)->post("/projetos/{$project->id}/acesso", ['groups' => [$group->id => 'view']])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->support)->get("/projetos/{$project->id}")->assertNotFound();
+        $this->assertFalse(Ticket::visibleTo($this->support->fresh())->whereKey($item->id)->exists());
+
+        // Marcado só para ver: enxerga, não escreve nem solicita
+        $this->actingAs($this->store)->get('/loja/projetos')->assertOk()->assertSee('Folha de pagamento');
+        $this->post("/chamados/{$item->id}/comentarios", ['body' => 'oi'])->assertForbidden();
+        $this->post("/loja/projetos/{$project->id}", ['title' => 'Pedido'])->assertNotFound();
+        $this->get('/grupos')->assertForbidden();
+        $this->post("/projetos/{$project->id}/acesso", [])->assertForbidden();
+
+        $this->actingAs($admin)->post("/projetos/{$project->id}/acesso", ['users' => [$this->store->id => 'participate']]);
+        $this->actingAs($this->store->fresh())->post("/chamados/{$item->id}/comentarios", ['body' => 'Segue o anexo'])->assertSessionHasNoErrors();
+        $this->post("/loja/projetos/{$project->id}", ['title' => 'Pedido novo'])->assertSessionHasNoErrors();
+        $this->assertTrue(Ticket::where('title', 'Pedido novo')->exists());
+
+        // Marcação no chamado vence a do projeto
+        $this->actingAs($admin)->post("/chamados/{$item->id}/acesso", ['users' => [$this->support->id => 'participate']]);
+        $this->assertTrue(Ticket::visibleTo($this->support->fresh())->whereKey($item->id)->exists());
+        $this->assertFalse(Ticket::visibleTo($this->store->fresh())->whereKey($item->id)->exists());
+        $this->actingAs($admin)->get("/chamados/{$item->id}/acesso")->assertOk();
+        $this->get('/grupos')->assertOk()->assertSee('Financeiro');
+    }
+
+    public function test_cor_importancia_e_quadro_do_projeto(): void
+    {
+        $admin = User::factory()->create(['is_master' => true]);
+        $this->actingAs($admin)->post('/projetos', ['name' => 'Urgente', 'color' => 'roxo', 'priority' => 'alta'])->assertSessionHasNoErrors();
+        $project = Project::where('name', 'Urgente')->sole();
+        $this->assertSame('roxo', $project->color);
+        $this->post("/projetos/{$project->id}/aparencia", ['color' => 'azul', 'priority' => 'urgente'])->assertSessionHasNoErrors();
+        $this->post("/projetos/{$project->id}/aparencia", ['color' => 'preto'])->assertSessionHasErrors('color');
+
+        $this->post("/projetos/{$project->id}/itens", ['title' => 'Cartão do quadro', 'company_id' => $this->a->id]);
+        $item = Ticket::where('title', 'Cartão do quadro')->sole();
+        $this->get("/projetos/{$project->id}?view=quadro")->assertOk()->assertSee('Em andamento')->assertSee('Cartão do quadro');
+        $this->postJson("/projetos/{$project->id}/itens/{$item->id}/mover", ['status' => 'doing', 'order' => [$item->id]])->assertOk();
+        $this->assertSame('execucao', $item->refresh()->status->value);
+        $this->postJson("/projetos/{$project->id}/itens/{$item->id}/mover", ['status' => 'done'])->assertOk();
+        $this->assertSame('concluido', $item->refresh()->status->value);
+        $this->post("/projetos/{$project->id}/itens/{$item->id}/importancia", ['priority' => 'alta'])->assertSessionHasNoErrors();
+        $this->assertSame('alta', $item->refresh()->priority->value);
+        $this->get('/projetos')->assertOk()->assertSee('pc-azul');
+        $this->get("/projetos/{$project->id}?view=lista")->assertOk()->assertSee('Cartão do quadro');
     }
 }

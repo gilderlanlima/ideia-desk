@@ -13,6 +13,7 @@
     <span class="badge text-bg-{{ $ticket->status->color() }}">{{ $ticket->status->label() }}</span>
     <span class="badge text-bg-{{ $ticket->priority->color() }}">{{ $ticket->priority->label() }}</span>
     @include('tickets.sla-badge')
+    @can('manage-platform')<a class="btn btn-sm btn-outline-secondary ms-auto" href="{{ route('access.ticket', $ticket) }}"><i class="bi bi-person-lock"></i> Acesso</a>@endcan
 </div>
 <h1 class="page-title my-2">{{ $ticket->title }}</h1>
 
