@@ -2,67 +2,112 @@
 @section('title', $project->name)
 
 @section('content')
+@php
+    $tz = config('ideiadesk.timezone');
+    $draggable = $search === '';
+@endphp
 <a class="small text-decoration-none" href="{{ route('projects.index') }}"><i class="bi bi-arrow-left"></i> Projetos</a>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-2">
     <div><h1 class="h4 fw-bold mb-0">{{ $project->name }}</h1><div class="small text-secondary">{{ $project->company?->trade_name ?? 'Interno' }}@if ($project->description) · {{ $project->description }}@endif</div></div>
-    <div class="d-flex gap-2">
-        <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#nova-tarefa"><i class="bi bi-plus-lg"></i> Tarefa</button>
+    <div class="d-flex flex-wrap gap-2">
+        <form method="get" class="d-flex gap-2">
+            <input class="form-control" type="search" name="q" value="{{ $search }}" placeholder="Buscar neste projeto" aria-label="Buscar neste projeto">
+            <button class="btn btn-outline-primary" aria-label="Buscar"><i class="bi bi-search"></i></button>
+        </form>
         <form method="post" action="{{ route('projects.archive', $project) }}">@csrf<button class="btn btn-outline-secondary">{{ $project->is_archived ? 'Reativar' : 'Arquivar' }}</button></form>
     </div>
 </div>
-<div class="collapse @if ($errors->any()) show @endif" id="nova-tarefa">
-    <form method="post" action="{{ route('tasks.store', $project) }}" class="card mb-3" style="max-width: 640px">
-        @csrf
-        <div class="card-body d-flex flex-column gap-2">@include('tasks.fields')<button class="btn btn-primary">Criar tarefa</button></div>
-    </form>
-</div>
 
-@if ($search !== '' || $done->total() || $ticketColumns['afazer']->isNotEmpty() || $ticketColumns['fazendo']->isNotEmpty())
-    <form method="get" class="d-flex gap-2 mb-3" style="max-width: 420px">
-        <input class="form-control" type="search" name="q" value="{{ $search }}" placeholder="Buscar neste projeto" aria-label="Buscar neste projeto">
-        <button class="btn btn-outline-primary">Buscar</button>
-    </form>
-@endif
-
-<div class="board">
-    @foreach (\App\Models\Task::STATUSES as $status => $label)
-        <section class="board-column" data-column="{{ $status }}" aria-label="{{ $label }}">
-            <h2 class="h6 fw-bold">{{ $label }} <span class="badge badge-off" data-count>{{ ($columns[$status] ?? collect())->count() }}</span>
-                @if (($ticketColumns[$status] ?? collect())->isNotEmpty())<span class="small text-secondary fw-normal">+ {{ $ticketColumns[$status]->count() }} chamados</span>@endif</h2>
-            <div class="board-list">
-                @foreach ($columns[$status] ?? [] as $task)
-                    <a class="board-card" href="{{ route('tasks.edit', $task) }}" draggable="true" data-id="{{ $task->id }}" data-move="{{ route('tasks.move', $task) }}">
-                        <div class="fw-semibold">{{ $task->title }}</div>
-                        <div class="d-flex flex-wrap gap-1 small mt-1">
-                            @if ($task->priority === 'alta')<span class="badge text-bg-warning">Alta</span>@endif
-                            @if ($task->due_date)<span class="badge {{ $task->isLate() ? 'text-bg-danger' : 'badge-off' }}">{{ $task->due_date->format('d/m') }}</span>@endif
-                            @if ($task->assignee)<span class="text-secondary">{{ $task->assignee->name }}</span>@endif
-                        </div>
-                    </a>
+<div @class(['pview', 'with-panel' => $selected])>
+    <div class="min-w-0">
+        <div class="card">
+            <div class="plist-head"><span></span><span>Nome</span><span class="plist-who">Responsável</span><span class="plist-date">Conclusão</span></div>
+            <ul class="plist" data-sortable="{{ route('projects.items.reorder', $project) }}">
+                @foreach ($open as $item)
+                    @include('projects.row')
                 @endforeach
-            </div>
-            @foreach ($ticketColumns[$status] ?? [] as $ticket)
-                <a class="board-card board-ticket" href="{{ route('tickets.show', $ticket) }}">
-                    <div class="fw-semibold"><i class="bi bi-ticket-detailed"></i> {{ $ticket->title }}</div>
-                    <div class="small text-secondary">{{ $ticket->company->trade_name }} · {{ $ticket->created_at->timezone(config('ideiadesk.timezone'))->format('d/m/Y') }}</div>
-                </a>
-            @endforeach
-        </section>
-    @endforeach
-</div>
-<meta name="board-token" content="{{ csrf_token() }}">
-<p class="small text-secondary mt-2">Arraste as tarefas entre as colunas. Os chamados mudam de coluna quando o status deles muda.</p>
+            </ul>
+            @if ($open->isEmpty())<p class="text-secondary small px-3 py-2 mb-0">{{ $search !== '' ? 'Nada em aberto com essa busca.' : 'Nada em aberto.' }}</p>@endif
+            <form method="post" action="{{ route('projects.items.store', $project) }}" class="plist-add">
+                @csrf
+                <i class="bi bi-plus-lg text-secondary"></i>
+                <input class="form-control form-control-sm" name="title" placeholder="Adicionar uma tarefa" aria-label="Nome da nova tarefa" maxlength="180" required>
+                @unless ($project->company_id)
+                    <select class="form-select form-select-sm" name="company_id" aria-label="Loja" required>
+                        <option value="">Loja…</option>
+                        @foreach ($companies as $company)<option value="{{ $company->id }}">{{ $company->trade_name }}</option>@endforeach
+                    </select>
+                @endunless
+                <button class="btn btn-sm btn-primary">Incluir</button>
+            </form>
+        </div>
+        @if ($draggable && $open->count() > 1)<p class="small text-secondary mt-1">Arraste uma linha para mudar a ordem.</p>@endif
 
-@if ($done->total())
-    <h2 class="h6 fw-bold mt-4">Chamados concluídos <span class="badge badge-off">{{ $done->total() }}</span></h2>
-    <div class="card"><div class="list-group list-group-flush">
-        @foreach ($done as $ticket)
-            <a class="list-group-item list-group-item-action bg-transparent" href="{{ route('tickets.show', $ticket) }}">
-                <div class="fw-semibold">{{ $ticket->title }}</div>
-                <div class="small text-secondary">{{ $ticket->number }} · {{ $ticket->company->trade_name }} · {{ $ticket->created_at->timezone(config('ideiadesk.timezone'))->format('d/m/Y') }}</div>
-            </a>
-        @endforeach
-    </div></div>
-    <div class="mt-3">{{ $done->links() }}</div>
-@endif
+        @if ($tasks->isNotEmpty())
+            <h2 class="h6 fw-bold mt-4">Tarefas avulsas</h2>
+            <div class="card"><div class="list-group list-group-flush">
+                @foreach ($tasks as $task)
+                    <a class="list-group-item list-group-item-action bg-transparent" href="{{ route('tasks.edit', $task) }}">{{ $task->title }} <span class="small text-secondary">· {{ \App\Models\Task::STATUSES[$task->status] ?? $task->status }}</span></a>
+                @endforeach
+            </div></div>
+        @endif
+
+        @if ($done->total())
+            <details class="mt-4" @if ($search !== '' || $open->isEmpty() || request('page')) open @endif>
+                <summary class="h6 fw-bold">Concluídas <span class="badge badge-off">{{ $done->total() }}</span></summary>
+                <div class="card mt-2"><ul class="plist">
+                    @foreach ($done as $item)
+                        @include('projects.row', ['draggable' => false])
+                    @endforeach
+                </ul></div>
+                <div class="mt-3">{{ $done->links() }}</div>
+            </details>
+        @endif
+    </div>
+
+    @if ($selected)
+        <aside class="card ppanel" aria-label="{{ $selected->title }}">
+            <div class="card-header d-flex align-items-start gap-2">
+                <div class="flex-grow-1 min-w-0">
+                    <h2 class="h5 fw-bold mb-0 text-break">{{ $selected->title }}</h2>
+                    <div class="small text-secondary">{{ $selected->company->trade_name }} · <a href="{{ route('tickets.show', $selected) }}">{{ $selected->number }}</a></div>
+                </div>
+                <a class="btn-close" href="{{ request()->fullUrlWithQuery(['item' => null]) }}" aria-label="Fechar"></a>
+            </div>
+            <div class="ppanel-body" data-scroll-end>
+                @if (trim((string) $selected->description) !== '' || $photos->isNotEmpty())
+                    <div class="pentry border-bottom pb-3">
+                        <div class="small fw-bold text-secondary mb-1">Descrição</div>
+                        <div class="pre-line text-break">{{ $selected->description }}</div>
+                        @include('tickets.photos', ['items' => $photos, 'ticket' => $selected])
+                    </div>
+                @endif
+                @forelse ($comments as $comment)
+                    <div class="pentry">
+                        <span class="pavatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($comment->user->name, 0, 2)) }}</span>
+                        <div class="min-w-0">
+                            <div><strong>{{ $comment->user->name }}</strong> <span class="small text-secondary">· {{ $comment->created_at->timezone($tz)->format('d/m/Y H:i') }}</span></div>
+                            @if ($comment->body)<div class="pre-line text-break">{{ $comment->body }}</div>@endif
+                            @include('tickets.photos', ['items' => $comment->attachments, 'ticket' => $selected])
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-secondary small mb-0">Nenhum registro ainda. Escreva o primeiro abaixo.</p>
+                @endforelse
+            </div>
+            @can('attend', $selected)
+                <form method="post" action="{{ route('projects.items.register', [$project, $selected]) }}" enctype="multipart/form-data" class="card-footer d-flex flex-column gap-2">
+                    @csrf
+                    <textarea class="form-control" name="body" rows="2" maxlength="10000" placeholder="Registrar atividade (Ctrl+Enter envia)" aria-label="Registrar atividade" data-submit-ctrl-enter>{{ old('body') }}</textarea>
+                    @include('tickets.photo-input', ['id' => 'item-photos'])
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small text-secondary"><i class="bi bi-lock"></i> Só a equipe vê</span>
+                        <button class="btn btn-primary"><i class="bi bi-send"></i> Registrar</button>
+                    </div>
+                </form>
+            @endcan
+        </aside>
+    @endif
+</div>
+<meta name="list-token" content="{{ csrf_token() }}">
 @endsection

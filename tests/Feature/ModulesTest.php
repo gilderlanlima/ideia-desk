@@ -204,4 +204,33 @@ class ModulesTest extends TestCase
         $this->assertSame('segredo-smtp', Settings::get('smtp_password'));
         $this->get('/minha-conta')->assertOk();
     }
+
+    public function test_lista_do_projeto_como_no_asana(): void
+    {
+        $project = Project::create(['name' => 'Cupons', 'company_id' => $this->a->id]);
+        $this->actingAs($this->support);
+
+        foreach (['Loja 10', 'Loja 2'] as $title) {
+            $this->post("/projetos/{$project->id}/itens", ['title' => $title])->assertSessionHasNoErrors();
+        }
+        [$ten, $two] = [Ticket::where('title', 'Loja 10')->sole(), Ticket::where('title', 'Loja 2')->sole()];
+
+        // Sem arrastar, segue o nome como número
+        $this->get("/projetos/{$project->id}")->assertOk()->assertSeeInOrder(['Loja 2', 'Loja 10']);
+        $this->postJson("/projetos/{$project->id}/ordem", ['order' => [$ten->id, $two->id]])->assertOk();
+        $this->get("/projetos/{$project->id}")->assertSeeInOrder(['Loja 10', 'Loja 2']);
+
+        $this->post("/projetos/{$project->id}/itens/{$two->id}/registro", ['body' => '20 cupons de 25%'])->assertSessionHasNoErrors();
+        $this->assertTrue($two->comments()->sole()->is_internal);
+        $this->get("/projetos/{$project->id}?item={$two->id}")->assertSee('20 cupons de 25%');
+
+        $this->post("/projetos/{$project->id}/itens/{$two->id}/concluir")->assertRedirect();
+        $this->assertSame('concluido', $two->refresh()->status->value);
+        $this->post("/projetos/{$project->id}/itens/{$two->id}/concluir");
+        $this->assertSame('aberto', $two->refresh()->status->value);
+
+        // A loja não vê o item, mesmo sendo dela; quem é de outra loja não mexe
+        $this->actingAs($this->store)->get("/chamados/{$two->id}")->assertNotFound();
+        $this->actingAs($this->member($this->b, 'support'))->post("/projetos/{$project->id}/itens/{$two->id}/registro", ['body' => 'x'])->assertNotFound();
+    }
 }

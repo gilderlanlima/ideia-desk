@@ -152,3 +152,44 @@ if (token) {
 
 // Instalavel como aplicativo (PWA)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// Lista do projeto: abre no fim do histórico, Ctrl+Enter registra e arrastar muda a ordem
+document.querySelectorAll('[data-scroll-end]').forEach((box) => { box.scrollTop = box.scrollHeight; });
+document.querySelectorAll('[data-submit-ctrl-enter]').forEach((field) => {
+    field.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) field.form.requestSubmit();
+    });
+});
+document.querySelectorAll('[data-sortable]').forEach((list) => {
+    const listToken = document.querySelector('meta[name="list-token"]')?.content;
+    let dragged = null;
+    let before = '';
+    const order = () => [...list.querySelectorAll('[draggable]')].map((row) => Number(row.dataset.id));
+    list.addEventListener('dragstart', (event) => {
+        dragged = event.target.closest('[draggable="true"].plist-row');
+        if (!dragged) return;
+        before = order().join();
+        event.dataTransfer.effectAllowed = 'move';
+        dragged.classList.add('dragging');
+    });
+    list.addEventListener('dragover', (event) => {
+        if (!dragged) return;
+        event.preventDefault();
+        const after = [...list.querySelectorAll('.plist-row:not(.dragging)')]
+            .find((row) => event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2);
+        list.insertBefore(dragged, after || null);
+    });
+    list.addEventListener('drop', (event) => event.preventDefault());
+    list.addEventListener('dragend', async () => {
+        if (!dragged) return;
+        dragged.classList.remove('dragging');
+        dragged = null;
+        if (order().join() === before) return;
+        const response = await fetch(list.dataset.sortable, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': listToken },
+            body: JSON.stringify({ order: order() }),
+        }).catch(() => null);
+        if (!response?.ok) window.location.reload();
+    });
+});

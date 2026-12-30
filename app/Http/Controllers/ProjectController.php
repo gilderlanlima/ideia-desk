@@ -51,22 +51,32 @@ class ProjectController extends Controller
         $this->ensureVisible($request, $project);
 
         $search = trim((string) $request->query('q'));
-        $tickets = fn () => Ticket::visibleTo($request->user())->where('project_id', $project->id)->with(['company', 'assignee'])
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('title', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%")));
         $finished = ['concluido', 'cancelado', 'resolvido'];
-        $working = ['atendimento', 'execucao', 'aguardando_solicitante', 'aguardando_terceiro'];
+        $items = fn () => Ticket::visibleTo($request->user())->where('project_id', $project->id)->with(['company', 'assignee'])
+            ->withCount(['comments', 'attachments'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('title', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%")));
+
+        // A ordem arrastada manda; quem ainda não foi arrastado segue o nome (Loja 2 antes de Loja 10)
+        $open = $items()->whereNotIn('status', $finished)->get()
+            ->sort(fn (Ticket $a, Ticket $b) => [$a->project_position ?? PHP_INT_MAX] <=> [$b->project_position ?? PHP_INT_MAX] ?: strnatcasecmp($a->title, $b->title))
+            ->values();
+
+        $selected = $request->integer('item')
+            ? Ticket::visibleTo($request->user())->where('project_id', $project->id)->with(['company', 'assignee', 'requester'])->find($request->integer('item'))
+            : null;
 
         return view('projects.show', [
             'search' => $search,
-            'ticketColumns' => [
-                'afazer' => $tickets()->whereNotIn('status', [...$finished, ...$working])->latest('updated_at')->get(),
-                'fazendo' => $tickets()->whereIn('status', $working)->latest('updated_at')->get(),
-            ],
-            // Os concluídos podem ser centenas: paginados embaixo do quadro
-            'done' => $tickets()->whereIn('status', $finished)->latest('created_at')->paginate(25)->withQueryString(),
+            'open' => $open,
+            // Os concluídos podem ser centenas: paginados embaixo da lista
+            'done' => $items()->whereIn('status', $finished)->latest('created_at')->paginate(25)->withQueryString(),
             'project' => $project->load('company'),
-            'columns' => $project->tasks()->with('assignee')->orderBy('position')->orderBy('id')->get()->groupBy('status'),
+            'tasks' => $project->tasks()->with('assignee')->orderBy('position')->orderBy('id')->get(),
             'members' => $project->members(),
+            'companies' => $project->company_id ? collect() : $this->companies($request),
+            'selected' => $selected,
+            'comments' => $selected?->comments()->with(['user', 'attachments'])->orderBy('created_at')->orderBy('id')->get() ?? collect(),
+            'photos' => $selected?->attachments()->whereNull('comment_id')->get() ?? collect(),
         ]);
     }
 

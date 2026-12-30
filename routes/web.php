@@ -13,6 +13,7 @@ use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\MembershipController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectItemController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TimeEntryController;
@@ -81,6 +82,10 @@ Route::middleware(['auth', 'account'])->group(function () {
     Route::post('projetos', [ProjectController::class, 'store'])->name('projects.store');
     Route::get('projetos/{project}', [ProjectController::class, 'show'])->name('projects.show');
     Route::post('projetos/{project}/arquivar', [ProjectController::class, 'archive'])->name('projects.archive');
+    Route::post('projetos/{project}/itens', [ProjectItemController::class, 'store'])->name('projects.items.store');
+    Route::post('projetos/{project}/ordem', [ProjectItemController::class, 'reorder'])->name('projects.items.reorder');
+    Route::post('projetos/{project}/itens/{ticket}/registro', [ProjectItemController::class, 'register'])->name('projects.items.register');
+    Route::post('projetos/{project}/itens/{ticket}/concluir', [ProjectItemController::class, 'toggle'])->name('projects.items.toggle');
     Route::post('projetos/{project}/tarefas', [ProjectController::class, 'storeTask'])->name('tasks.store');
     Route::get('tarefas/{task}', [ProjectController::class, 'editTask'])->name('tasks.edit');
     Route::put('tarefas/{task}', [ProjectController::class, 'updateTask'])->name('tasks.update');

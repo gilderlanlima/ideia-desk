@@ -61,8 +61,8 @@ class Ticket extends Model
 
         return $query->where(fn (Builder $q) => $q
             ->whereIn('company_id', $all)
-            // Histórico importado pode ter anotação interna: a loja não vê
-            ->orWhere(fn (Builder $s) => $s->whereIn('company_id', $shared)->where('origin', '!=', 'asana'))
+            // Histórico importado e itens de projeto são da equipe: a loja não vê
+            ->orWhere(fn (Builder $s) => $s->whereIn('company_id', $shared)->whereNotIn('origin', ['asana', 'projeto']))
             ->orWhere(fn (Builder $o) => $o->whereIn('company_id', $own)->where('requester_id', $user->id)));
     }
 

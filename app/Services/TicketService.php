@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Models\Company;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
@@ -35,6 +36,20 @@ class TicketService
             $this->event($ticket, $requester, 'opened', 'abriu o chamado'.($urgent ? ' como urgente' : ''));
             $this->attach($ticket, $requester, $files);
             $this->notifier->opened($ticket, $requester);
+
+            return $ticket;
+        });
+    }
+
+    /** Item da lista de um projeto: é da equipe, então não tem prazo de SLA, não avisa ninguém e a loja não vê. */
+    public function addToProject(Project $project, Company $company, User $user, string $title): Ticket
+    {
+        return DB::transaction(function () use ($project, $company, $user, $title) {
+            $ticket = Ticket::create([
+                'company_id' => $company->id, 'number' => $this->nextNumber(), 'requester_id' => $user->id, 'assignee_id' => $user->id,
+                'title' => $title, 'description' => '', 'status' => TicketStatus::Aberto, 'origin' => 'projeto', 'project_id' => $project->id,
+            ]);
+            $this->event($ticket, $user, 'opened', 'incluiu no projeto');
 
             return $ticket;
         });

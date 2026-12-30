@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.5.0 (30/12/2026)
+
+### Novidades
+- Projetos em lista, como no Asana: inclua tarefas, arraste para mudar a ordem, conclua e registre atividades no painel ao lado, com foto.
+- Ctrl+Enter envia o registro.
+
 ## 0.4.0 (29/12/2026)
 
 ### Novidades
